@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MCP App · Case Review</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .title { font-size: 18px; font-weight: 700; margin: 0; }
+  .pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #334155;
+    color: var(--text);
+  }
+  .pill.ok { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+  .pill.warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+  .pill.bad { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .card h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 0 0 8px 0;
+  }
+  .metric { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    background: rgba(15, 23, 42, 0.7);
+    padding: 2px 5px;
+    border-radius: 4px;
+  }
+  .flag-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  select, button {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  button {
+    background: #2563eb;
+    border-color: #3b82f6;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover { background: #1d4ed8; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status-msg { font-size: 13px; color: #86efac; }
+  .empty { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title" id="case-title">Đang chờ dữ liệu case...</h1>
+      <div class="sub" id="case-subtitle">MCP Apps · io.modelcontextprotocol/ui</div>
+    </div>
+    <span class="pill" id="status-pill">WAITING</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Kết luận chính</h2>
+      <div class="metric" id="primary-issue">-</div>
+      <div class="sub" id="confidence-text">Confidence: -</div>
+    </div>
+    <div class="card">
+      <h2>Hoàn tiền đề xuất</h2>
+      <div class="metric" id="refund-amount">0.00 BRL</div>
+      <div class="sub" id="actions-text">Hành động: -</div>
+    </div>
+    <div class="card">
+      <h2>Bên chịu trách nhiệm</h2>
+      <div id="parties-list" class="sub">-</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Chi tiết dòng hoàn tiền (refund_lines)</h2>
+    <table>
+      <thead><tr><th>Reason code</th><th>Entity ID</th><th>Amount (BRL)</th></tr></thead>
+      <tbody id="refund-lines-body"><tr><td colspan="3" class="empty">Không có dòng hoàn tiền.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Xung đột nguồn dữ liệu (data_conflicts)</h2>
+    <div id="conflicts-box" class="empty">Không có xung đột nguồn.</div>
+  </div>
+
+  <div class="card">
+    <h2>Bằng chứng trích dẫn (evidence_refs) & Liên kết Trace</h2>
+    <table>
+      <thead><tr><th>Evidence Ref</th><th>Agent tiêu thụ (tool_result_consumed)</th><th>Trạng thái</th></tr></thead>
+      <tbody id="evidence-body"><tr><td colspan="3" class="empty">Chưa có dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Timeline Trace Multi-Agent</h2>
+    <table>
+      <thead><tr><th>Thời gian</th><th>Actor</th><th>Event</th><th>Decision / Tool</th></tr></thead>
+      <tbody id="timeline-body"><tr><td colspan="4" class="empty">Chưa có dữ liệu.</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Đánh dấu case cần duyệt lại (flag_case · app-only tool)</h2>
+    <div class="flag-bar">
+      <select id="reason-select">
+        <option value="LOW_CONFIDENCE_REVIEW">LOW_CONFIDENCE_REVIEW</option>
+        <option value="DATA_CONFLICT_CHECK">DATA_CONFLICT_CHECK</option>
+        <option value="HIGH_VALUE_REFUND_AUDIT">HIGH_VALUE_REFUND_AUDIT</option>
+        <option value="MULTI_SELLER_DISPUTE">MULTI_SELLER_DISPUTE</option>
+        <option value="UNLINKED_EVIDENCE_AUDIT">UNLINKED_EVIDENCE_AUDIT</option>
+      </select>
+      <button id="flag-btn" disabled>Đánh dấu (Flag Case)</button>
+      <span id="flag-status" class="status-msg"></span>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+  let nextId = 1;
+  let currentCaseId = null;
+  const pendingCalls = new Map();
+
+  function postRpc(payload) {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage(payload, "*");
+    }
+  }
+
+  function sendRequest(method, params) {
+    const id = nextId++;
+    postRpc({ jsonrpc: "2.0", id: id, method: method, params: params || {} });
+    return new Promise((resolve, reject) => {
+      pendingCalls.set(id, { resolve, reject });
+    });
+  }
+
+  function sendNotification(method, params) {
+    postRpc({ jsonrpc: "2.0", method: method, params: params || {} });
+  }
+
+  function notifySize() {
+    const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    const w = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+    sendNotification("ui/notifications/size-changed", { width: w, height: h });
+  }
+
+  function clearEl(el) {
+    while (el.firstChild) el.removeChild(el.firstChild);
+  }
+
+  function makeCell(text, isCode) {
+    const td = document.createElement("td");
+    if (isCode) {
+      const c = document.createElement("code");
+      c.textContent = text;
+      td.appendChild(c);
+    } else {
+      td.textContent = text;
+    }
+    return td;
+  }
+
+  function renderCase(data) {
+    if (!data || !data.case_id) return;
+    currentCaseId = data.case_id;
+    document.getElementById("flag-btn").disabled = false;
+    document.getElementById("flag-status").textContent = "";
+
+    document.getElementById("case-title").textContent = "Case " + data.case_id;
+    const assessment = data.assessment || {};
+    document.getElementById("primary-issue").textContent = assessment.primary_issue || "-";
+    document.getElementById("confidence-text").textContent =
+      "Confidence: " + (assessment.confidence != null ? Number(assessment.confidence).toFixed(2) : "-");
+
+    const pill = document.getElementById("status-pill");
+    const status = assessment.case_status || "unknown";
+    pill.textContent = status;
+    pill.className = "pill " + (status === "action_required" ? "warn" : status === "no_action" ? "ok" : "bad");
+
+    const fin = data.financial_resolution || {};
+    document.getElementById("refund-amount").textContent =
+      Number(fin.recommended_refund_brl || 0).toFixed(2) + " " + (fin.currency || "BRL");
+    document.getElementById("actions-text").textContent =
+      "Hành động: " + ((data.resolution_actions || []).join(", ") || "không có");
+
+    const partiesEl = document.getElementById("parties-list");
+    clearEl(partiesEl);
+    const parties = data.responsible_parties || [];
+    if (!parties.length) {
+      partiesEl.textContent = "Không xác định";
+    } else {
+      parties.forEach((p) => {
+        const div = document.createElement("div");
+        div.textContent = p.party_type + (p.party_id ? " (" + p.party_id + ")" : "");
+        partiesEl.appendChild(div);
+      });
+    }
+
+    const linesBody = document.getElementById("refund-lines-body");
+    clearEl(linesBody);
+    const lines = fin.refund_lines || [];
+    if (!lines.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.className = "empty";
+      td.textContent = "Không có dòng hoàn tiền.";
+      tr.appendChild(td);
+      linesBody.appendChild(tr);
+    } else {
+      lines.forEach((line) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(makeCell(String(line.reason_code || ""), true));
+        tr.appendChild(makeCell(String(line.entity_id || "-"), true));
+        tr.appendChild(makeCell(Number(line.amount_brl || 0).toFixed(2), false));
+        linesBody.appendChild(tr);
+      });
+    }
+
+    const conflictsBox = document.getElementById("conflicts-box");
+    clearEl(conflictsBox);
+    const conflicts = data.data_conflicts || [];
+    if (!conflicts.length) {
+      conflictsBox.className = "empty";
+      conflictsBox.textContent = "Không có xung đột nguồn.";
+    } else {
+      conflictsBox.className = "";
+      conflicts.forEach((c) => {
+        const div = document.createElement("div");
+        div.textContent =
+          "Field: " + c.field + " | Sources: " + (c.sources || []).join(" vs ") +
+          " | Selected: " + c.selected_source + " (" + c.resolution_code + ")";
+        conflictsBox.appendChild(div);
+      });
+    }
+
+    const evBody = document.getElementById("evidence-body");
+    clearEl(evBody);
+    const evList = data.evidence_refs || [];
+    if (!evList.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.className = "empty";
+      td.textContent = "Không có evidence_ref được trích dẫn.";
+      tr.appendChild(td);
+      evBody.appendChild(tr);
+    } else {
+      evList.forEach((item) => {
+        const tr = document.createElement("tr");
+        tr.appendChild(makeCell(String(item.ref || ""), true));
+        const agents = (item.consumed_by || []).join(", ") || "không liên kết";
+        tr.appendChild(makeCell(agents, false));
+        const tdStatus = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "pill " + (item.linked ? "ok" : "bad");
+        badge.textContent = item.linked ? "ĐÃ LIÊN KẾT" : "KHÔNG LIÊN KẾT";
+        tdStatus.appendChild(badge);
+        tr.appendChild(tdStatus);
+        evBody.appendChild(tr);
+      });
+    }
+
+    const tlBody = document.getElementById("timeline-body");
+    clearEl(tlBody);
+    const tl = data.timeline || [];
+    tl.forEach((ev) => {
+      const tr = document.createElement("tr");
+      tr.appendChild(makeCell(String(ev.occurred_at || "").replace("T", " ").replace("Z", ""), false));
+      tr.appendChild(makeCell(String(ev.actor || ""), true));
+      tr.appendChild(makeCell(String(ev.event_type || ""), true));
+      const detail = ev.decision_code || ev.tool_name || "-";
+      tr.appendChild(makeCell(String(detail), false));
+      tlBody.appendChild(tr);
+    });
+
+    notifySize();
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const msg = event.data;
+    if (!msg || msg.jsonrpc !== "2.0") return;
+
+    if (msg.id != null && pendingCalls.has(msg.id)) {
+      const { resolve, reject } = pendingCalls.get(msg.id);
+      pendingCalls.delete(msg.id);
+      if (msg.error) reject(msg.error);
+      else resolve(msg.result);
+      return;
+    }
+
+    if (msg.method === "ui/notifications/tool-input") {
+      const args = (msg.params && msg.params.arguments) || {};
+      if (args.case_id) {
+        document.getElementById("case-title").textContent = "Đang tải " + args.case_id + "...";
+      }
+      notifySize();
+    } else if (msg.method === "ui/notifications/tool-result") {
+      const sc = msg.params && (msg.params.structuredContent || msg.params.structured_content);
+      if (sc) renderCase(sc);
+    }
+  });
+
+  document.getElementById("flag-btn").addEventListener("click", async () => {
+    if (!currentCaseId) return;
+    const reason = document.getElementById("reason-select").value;
+    const statusEl = document.getElementById("flag-status");
+    statusEl.textContent = "Đang gửi flag_case...";
+    try {
+      const res = await sendRequest("tools/call", {
+        name: "flag_case",
+        arguments: { case_id: currentCaseId, reason_code: reason }
+      });
+      const sc = (res && (res.structuredContent || res.structured_content)) || {};
+      statusEl.textContent = sc.already_flagged
+        ? "Đã được đánh dấu trước đó (idempotent): " + reason
+        : "Đã đánh dấu thành công: " + reason;
+    } catch (err) {
+      statusEl.textContent = "Lỗi flag_case: " + (err && err.message ? err.message : String(err));
+    }
+    notifySize();
+  });
+
+  sendRequest("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appCapabilities: {}
+  }).then(() => {
+    sendNotification("ui/notifications/initialized", {});
+    notifySize();
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
+

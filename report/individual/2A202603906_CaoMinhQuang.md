@@ -111,4 +111,26 @@ Bài là **mô phỏng**. Với mỗi phần, một hệ quả cụ thể cho k�
 
 ## 6. Bonus (nếu làm)
 
-Không thực hiện phần bonus.
+Đã hoàn thành cả **2 bài tập nâng cao** trong thư mục `advanced/` (hướng dẫn chạy chi tiết tại `advanced/README.md`). Kết quả chạy kiểm thử: `pytest -q advanced/tests tests` → **70 passed** (65 test gốc + 5 test bonus).
+
+### 6.1 Bài 1 · MCP Apps (`advanced/mcp_apps/`)
+
+- **Triển khai:** MCP server `case-review` dùng `mcp.server.apps.Apps` (`advanced/mcp_apps/server.py`), chỉ đọc `outputs/` và `traces/trace.jsonl`, tuyệt đối không gọi Evidence Gateway và không sửa `outputs/`.
+  - `review_case(case_id)` gắn `_meta.ui.resourceUri = "ui://case-review/review.html"`, trả cả `content` (text fallback) lẫn `structuredContent` (kết luận, `refund_lines`, `responsible_parties`, `data_conflicts`, timeline trace và danh sách `evidence_refs` kèm agent đã `tool_result_consumed` hoặc đánh dấu `"không liên kết"`).
+  - `flag_case(case_id, reason_code)` khai báo `visibility=["app"]`, kiểm tra `CASE_ID_PATTERN` (chặn path traversal như `../secrets`) và `^[A-Z][A-Z0-9_]{2,79}$`, ghi idempotent vào `review/flags.jsonl`.
+  - Giao diện HTML tự chứa (`advanced/mcp_apps/review.html`, MIME `text/html;profile=mcp-app`, không CDN, chỉ dùng `textContent`, lọc `event.source === window.parent`, đủ vòng đời `ui/initialize` → `ui/notifications/initialized` → `tool-input`/`tool-result` → `tools/call` → `size-changed`).
+- **Kiểm thử in-process (`advanced/tests/test_mcp_apps.py`):** 3 test dùng `mcp.Client(server)` kiểm tra metadata tool, MIME resource, phát hiện `evidence_ref` chưa liên kết, chặn `../secrets`, và tính idempotent của `flag_case`.
+- **Cách chạy preview:** `.\.venv\Scripts\python.exe -m advanced.mcp_apps.host_preview --port 8011`
+
+![MCP Apps Case Review UI](../../advanced/screenshots/mcp-apps-review.png)
+
+### 6.2 Bài 2 · AG-UI (`advanced/ag_ui/`)
+
+- **Triển khai:** Web app hai khung (`advanced/ag_ui/server.py`, `advanced/ag_ui/index.html`) stream sự kiện SSE qua `ag_ui.encoder.EventEncoder` mà **không sửa `solve_case()`**:
+  - `ObservingGateway` bọc `ResilientGateway` để phát `TOOL_CALL_START` → `TOOL_CALL_ARGS` → `TOOL_CALL_END` → `TOOL_CALL_RESULT` (chỉ truyền tóm tắt `{evidence_ref, domain, found, retries}`, không rò rỉ PII).
+  - `ObservingTrace` bọc `TraceWriter` (ghi riêng vào `traces/agui-trace.jsonl`) để phát `STEP_STARTED` / `STEP_FINISHED` khớp `stepName` và `STATE_DELTA` (`add /timeline/-`), kết thúc bằng `STATE_DELTA` (`replace /output`, `replace /status="done"`), tin nhắn tóm tắt `TEXT_MESSAGE_*` và `RUN_FINISHED` (hoặc `RUN_ERROR` nếu solver ném ngoại lệ).
+  - Khung chat trả lời các câu hỏi tiếp theo trong cùng `threadId` hoàn toàn dựa trên `output` đã có.
+- **Kiểm thử (`advanced/tests/test_ag_ui.py`):** 2 test kiểm tra đầy đủ thứ tự event, không rò rỉ PII, ghép tuần tự `STATE_SNAPSHOT` + mọi `STATE_DELTA` thu được `status="done"` và đủ 5 loại event bắt buộc của workflow, hỏi đáp tiếp theo trên cùng `threadId`, và luồng `RUN_ERROR` khi solver lỗi.
+- **Cách chạy demo (với `--fault-rate 0.05`):** chạy `day24 mock-server --fault-rate 0.05`, sau đó `.\.venv\Scripts\python.exe -m advanced.ag_ui.server --port 8012`
+
+![AG-UI Live Timeline and Chat](../../advanced/screenshots/ag-ui-timeline-chat.png)
