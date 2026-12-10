@@ -115,7 +115,8 @@ _HOST_HTML = """<!DOCTYPE html>
   apiCall("list_cases", {}).then((res) => {
     const cases = (res.structuredContent && res.structuredContent.cases) || [];
     const featured = ["L3A_MOCK_021", "L3A_MOCK_007", "L3A_MOCK_022"];
-    const ordered = [...featured.filter((c) => cases.includes(c)), ...cases.filter((c) => !featured.includes(c))];
+    const rest = cases.filter((c) => !featured.includes(c));
+    const ordered = [...featured.filter((c) => cases.includes(c)), ...rest];
     ordered.forEach((cid) => {
       const opt = document.createElement("option");
       opt.value = cid;

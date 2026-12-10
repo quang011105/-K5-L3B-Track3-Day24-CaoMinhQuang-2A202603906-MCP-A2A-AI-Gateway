@@ -164,9 +164,11 @@ def _verify_and_finalize(
         issues.append("NO_ACTION_WITH_REFUND")
     if status == "action_required" and not draft.get("resolution_actions"):
         issues.append("ACTION_REQUIRED_WITHOUT_ACTIONS")
-    if primary == "insufficient_evidence":
-        if rec_refund > 0 or assessment["confidence"] > 0.4:
-            issues.append("INSUFFICIENT_EVIDENCE_INVARIANT")
+    if (
+        primary == "insufficient_evidence"
+        and (rec_refund > 0 or assessment["confidence"] > 0.4)
+    ):
+        issues.append("INSUFFICIENT_EVIDENCE_INVARIANT")
 
     # 4. Confidence bounds.
     conf = float(assessment["confidence"])
@@ -307,7 +309,9 @@ async def _handle_canceled_or_refund(
                 }
                 for r in failed
             ]
-            pay_refs = [r.get("payment_reference", "") for r in failed if r.get("payment_reference")]
+            pay_refs = [
+                r["payment_reference"] for r in failed if r.get("payment_reference")
+            ]
             return _build_output(
                 case_id=ctx.case_id,
                 primary_issue="refund_failed",
@@ -326,7 +330,9 @@ async def _handle_canceled_or_refund(
         pending = [r for r in refunds if r.get("status") == "pending"]
         if pending:
             policy_ev = await ctx.get_policy("refund_sla", "APPLY_PENDING_REFUND_SLA_POLICY")
-            pay_refs = [r.get("payment_reference", "") for r in pending if r.get("payment_reference")]
+            pay_refs = [
+                r["payment_reference"] for r in pending if r.get("payment_reference")
+            ]
             return _build_output(
                 case_id=ctx.case_id,
                 primary_issue="refund_pending",
@@ -709,7 +715,7 @@ async def _handle_delivery_complaint(
             resolution_actions=["CLOSE_UNSUPPORTED_CLAIM"],
         )
 
-    # Confirmed late delivery -> fetch items to compute freight refund and latest shipping_limit_date
+    # Confirmed late delivery -> fetch items for freight refund and latest shipping_limit_date
     ctx.assign("order-agent", "LOOKUP_ITEMS_FOR_LATE_DELIVERY")
     items_ev = await ctx.call_tool("order-agent", "get_order_items", order_id=order_id)
     items_ref = items_ev["evidence_ref"]

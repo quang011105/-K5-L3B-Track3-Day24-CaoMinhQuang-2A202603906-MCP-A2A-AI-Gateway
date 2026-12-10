@@ -12,6 +12,11 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
+from starlette.routing import Route
+
 from ag_ui.core import (
     BaseEvent,
     RunAgentInput,
@@ -31,11 +36,6 @@ from ag_ui.core import (
     ToolCallStartEvent,
 )
 from ag_ui.encoder import AGUI_MEDIA_TYPE, EventEncoder
-from starlette.applications import Starlette
-from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, StreamingResponse
-from starlette.routing import Route
-
 from student_agent.cases import CASE_ID_PATTERN, load_case_set
 from student_agent.config import Settings
 from student_agent.contracts import Contracts
@@ -148,10 +148,7 @@ class ObservingTrace:
         if event_type == "task_assigned" and target:
             self._open_steps.append(target)
             self._queue.put_nowait(StepStartedEvent(step_name=target))
-        elif event_type == "handoff" and actor in self._open_steps:
-            self._open_steps.remove(actor)
-            self._queue.put_nowait(StepFinishedEvent(step_name=actor))
-        elif event_type == "verification_completed" and actor in self._open_steps:
+        elif event_type in ("handoff", "verification_completed") and actor in self._open_steps:
             self._open_steps.remove(actor)
             self._queue.put_nowait(StepFinishedEvent(step_name=actor))
 
@@ -219,14 +216,17 @@ def answer_followup_from_output(question: str, output: dict[str, Any]) -> str:
         if not conflicts:
             return f"Case {cid} không ghi nhận xung đột nguồn dữ liệu (data_conflicts rỗng)."
         desc = "; ".join(
-            f"{c['field']} ({'/'.join(c['sources'])} → chọn {c['selected_source']}, {c['resolution_code']})"
+            f"{c['field']} ({'/'.join(c['sources'])} → chọn "
+            f"{c['selected_source']}, {c['resolution_code']})"
             for c in conflicts
         )
         return f"Case {cid} có xung đột nguồn: {desc}."
 
+    status = assessment.get("case_status")
+    conf = assessment.get("confidence")
     return (
         f"Tóm tắt case {cid}: vấn đề chính `{assessment.get('primary_issue')}` "
-        f"(trạng thái `{assessment.get('case_status')}`, confidence `{assessment.get('confidence')}`), "
+        f"(trạng thái `{status}`, confidence `{conf}`), "
         f"hoàn tiền `{fin.get('recommended_refund_brl', 0.0):.2f} {fin.get('currency', 'BRL')}`, "
         f"hành động `{', '.join(actions) or 'không có'}`."
     )

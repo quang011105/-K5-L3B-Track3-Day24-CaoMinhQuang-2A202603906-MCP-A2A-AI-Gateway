@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from advanced.ag_ui.server import AGUIRunner  # noqa: E402
+
 from student_agent.workflow import solve_case  # noqa: E402
 
 
@@ -116,7 +117,8 @@ def _make_runner(tmp_path: Path, solver: Any = solve_case) -> AGUIRunner:
     target_contracts = tmp_path / "contracts" / "schemas"
     target_contracts.mkdir(parents=True)
     for schema in (ROOT / "contracts" / "schemas").glob("*.json"):
-        (target_contracts / schema.name).write_text(schema.read_text(encoding="utf-8"), encoding="utf-8")
+        text = schema.read_text(encoding="utf-8")
+        (target_contracts / schema.name).write_text(text, encoding="utf-8")
     return AGUIRunner(
         tmp_path,
         solver=solver,

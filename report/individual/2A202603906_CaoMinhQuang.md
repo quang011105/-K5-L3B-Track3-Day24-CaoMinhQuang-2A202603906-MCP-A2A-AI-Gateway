@@ -66,7 +66,7 @@ Phân tích kịch bản naive crash / gọi trùng và cơ chế sửa trong `s
 ### 3.1 Một case `insufficient_evidence`: `L3A_MOCK_007`
 
 - **Lời khách:** `"I paid for order 17730abfa8d9d28e57620c6e99043790 and never heard back. What happened?"` (`customer_id = null`).
-- **Luồng agent & tool:** `coordinator` giao `LOOKUP_ORDER` cho `order-agent`. `order-agent` gọi `get_order(order_id="17730abfa8d9d28e57620c6e99043790")`, nhận `evidence_ref = ev_MOCK_2LrIuH134d2SCgNj7ZSubyAnVLor9r9V` với `data = {"order_id": "17730abfa8d9d28e57620c6e99043790", "found": false}`. `order-agent` emit `tool_result_consumed` và `handoff (ORDER_NOT_FOUND)` về `coordinator`, sau đó `verifier` kiểm và emit `verification_completed (PASS)`.
+- **Luồng agent & tool:** `coordinator` giao `LOOKUP_ORDER` cho `order-agent`. `order-agent` gọi `get_order(order_id="17730abfa8d9d28e57620c6e99043790")`, nhận `evidence_ref = ev_MOCK_1hcee9gJtGQgJwF6wV6aClxSctLEx79a` với `data = {"order_id": "17730abfa8d9d28e57620c6e99043790", "found": false}`. `order-agent` emit `tool_result_consumed` và `handoff (ORDER_NOT_FOUND)` về `coordinator`, sau đó `verifier` kiểm và emit `verification_completed (PASS)`.
 - **Kết luận:** `primary_issue = "insufficient_evidence"`, `case_status = "needs_investigation"`, `confidence = 0.25`, `recommended_refund_brl = 0.0`, `responsible_parties = [{"party_type": "unknown", "party_id": null}]`, `resolution_actions = ["ESCALATE_TO_MANUAL_REVIEW"]`.
 - **Lý do:** `data.found = false` là bằng chứng của sự vắng mặt (không có bản ghi đơn hàng trong hệ thống để chứng minh hay bác bỏ việc thanh toán), nên không được kết luận `unsupported_claim` và không được đoán tiền hoàn.
 
@@ -74,10 +74,10 @@ Phân tích kịch bản naive crash / gọi trùng và cơ chế sửa trong `s
 
 - **Lời khách:** `"Order be8e82214fcaada34c6b645f54e20737 arrived 22 days late. I want compensation."`
 - **Luồng agent, tool & `evidence_ref`:**
-  1. `order-agent` gọi `get_order` (`ev_MOCK_EKnzLDmlu7RcmiLH2kDxJQ2tEaUHlKhd`): `order_delivered_customer_date = "2018-01-08 17:35:24"`, `order_estimated_delivery_date = "2017-12-18 00:00:00"`.
-  2. `shipment-agent` gọi `get_shipment` (`ev_MOCK_pgAwM6ngDTQTOzLciGruN6IWoiUCfIev`): `shipment_id = "shp_e7b02ba14ca27a5b"`, `carrier_id = "carrier_loggi"`, `handed_to_carrier_at = "2017-11-29 18:59:01"`, `delivered_at = "2018-01-09 19:35:24"`. Phát hiện xung đột giữa `order` (`2018-01-08`) và `shipment` (`2018-01-09`).
-  3. `policy-agent` gọi `get_policy(topic="data_sources")` (`ev_MOCK_cuYW-1w_KJ3_JShZg5_VajJSC0ifAB_v`, `RESOLVE_DELIVERY_DATE_CONFLICT`) xác nhận `shipment` (carrier tracking) là nguồn thẩm quyền, và gọi `get_policy(topic="late_delivery")` (`ev_MOCK_56srvV3WNhsJnfL2LtVWmToZ5k4GSmis`, `APPLY_LATE_DELIVERY_POLICY`).
-  4. `order-agent` gọi `get_order_items` (`ev_MOCK_IEDvsP7cjff5qcOodDQGwXV8EPqPha9q`): `shipping_limit_date = "2017-12-04 03:31:44"`, `freight_value = 14.1`.
+  1. `order-agent` gọi `get_order` (`ev_MOCK_S4xG_oUPDhiJtJaaNHHM2mV67pu7YPNN`): `order_delivered_customer_date = "2018-01-08 17:35:24"`, `order_estimated_delivery_date = "2017-12-18 00:00:00"`.
+  2. `shipment-agent` gọi `get_shipment` (`ev_MOCK_v928tebM8GHd3hkaclrzteqh3rVRZqF9`): `shipment_id = "shp_e7b02ba14ca27a5b"`, `carrier_id = "carrier_loggi"`, `handed_to_carrier_at = "2017-11-29 18:59:01"`, `delivered_at = "2018-01-09 19:35:24"`. Phát hiện xung đột giữa `order` (`2018-01-08`) và `shipment` (`2018-01-09`).
+  3. `policy-agent` gọi `get_policy(topic="data_sources")` (`ev_MOCK_TVDbRqVb7TkWsiQbwCs6fQ7lh0ScETk8`, `RESOLVE_DELIVERY_DATE_CONFLICT`) xác nhận `shipment` (carrier tracking) là nguồn thẩm quyền, và gọi `get_policy(topic="late_delivery")` (`ev_MOCK_8VXmZi8pW12v5-XZF4VlO6RfqpOZj8M8`, `APPLY_LATE_DELIVERY_POLICY`).
+  4. `order-agent` gọi `get_order_items` (`ev_MOCK_1t1zz5W-JDlX3w9Q7xlAdmUUKS4VpabO`): `shipping_limit_date = "2017-12-04 03:31:44"`, `freight_value = 14.1`.
   5. `verifier` kiểm toàn bộ 5 `evidence_ref` và emit `verification_completed (PASS)`.
 - **Kết luận:** `primary_issue = "late_delivery_logistics"`, `case_status = "action_required"`, `confidence = 0.90` (hạ nhẹ từ `0.95` vì có xung đột nguồn), `recommended_refund_brl = 14.1`, `responsible_parties = [{"party_type": "logistics_provider", "party_id": "carrier_loggi"}]`, `data_conflicts = [{"field": "delivered_at", "sources": ["order", "shipment"], "selected_source": "shipment", "resolution_code": "CARRIER_TRACKING_AUTHORITATIVE"}]`.
 - **Lý do:** Theo nguồn `shipment`, ngày giao `2018-01-09` trễ hơn ngày hẹn `2017-12-18` (22 ngày lịch), nhưng seller bàn giao lúc `2017-11-29 18:59:01` trước hạn `2017-12-04 03:31:44`, nên trách nhiệm thuộc hãng vận chuyển `carrier_loggi` và hoàn đúng phí vận chuyển `14.10 BRL`.
@@ -86,9 +86,9 @@ Phân tích kịch bản naive crash / gọi trùng và cơ chế sửa trong `s
 
 - **Lời khách:** `"Order e6b23db78d4473c921fb9315e04b5c0f arrived 11 days late. I want compensation."`
 - **Luồng agent, tool & `evidence_ref`:**
-  1. `order-agent` gọi `get_order` (`ev_MOCK_YO5R8MhimhdvKzQzmCh0fNF8xoQmMfbc`) và `get_order_items` (`ev_MOCK_W7yVpLfHsOtnXymuoVgeN6NMQxqXEZUc`) thấy đơn có **2 item từ 2 seller khác nhau**: `c1d1ebb4745cc43cb6f05e9c8a705c9a` và `cac4c8e7b1ca6252d8f20b2fc1a2e4af`, tổng `freight_value = 32.65 BRL`.
-  2. `shipment-agent` gọi `get_shipment` (`ev_MOCK_o2bW28eiX6bVbBhv-VmvhZYBp97zFkb3`, `shp_11877dc23be99ccb`) phát hiện vừa có **xung đột `delivered_at`** giữa `order` và `shipment`, vừa bàn giao cho hãng vận chuyển sau mốc `shipping_limit_date` muộn nhất.
-  3. `policy-agent` gọi `get_policy(topic="data_sources")` (`ev_MOCK_DujnX2jSOU5n5_JGuy-7jwp2yFV9A23-`) và `get_policy(topic="late_delivery")` (`ev_MOCK_lAt8H1eEPeLRkHWb8EyUU2AfjpJNGdAl`).
+  1. `order-agent` gọi `get_order` (`ev_MOCK_dlLvfcpHkhi5VeWlRaqc6920V5T0z4HD`) và `get_order_items` (`ev_MOCK_MJK4xqFRy3w7PTSGp1sFpGMKcKK1deBt`) thấy đơn có **2 item từ 2 seller khác nhau**: `c1d1ebb4745cc43cb6f05e9c8a705c9a` và `cac4c8e7b1ca6252d8f20b2fc1a2e4af`, tổng `freight_value = 32.65 BRL`.
+  2. `shipment-agent` gọi `get_shipment` (`ev_MOCK_1SUMmJF5rpYcvQufktMfXSvdW7pST8Fq`, `shp_11877dc23be99ccb`) phát hiện vừa có **xung đột `delivered_at`** giữa `order` và `shipment`, vừa bàn giao cho hãng vận chuyển sau mốc `shipping_limit_date` muộn nhất.
+  3. `policy-agent` gọi `get_policy(topic="data_sources")` (`ev_MOCK_DVQnBI-s_PnuVD0LnM_CSLMVWhtYXnWj`) và `get_policy(topic="late_delivery")` (`ev_MOCK_4IRyHlqONxa7XZ3w-QF0kYbmKMPKlbFa`).
 - **Kết luận:** `primary_issue = "late_delivery_seller"`, `case_status = "action_required"`, `confidence = 0.90`, `recommended_refund_brl = 32.65`, `responsible_parties` liệt kê cả hai `seller_id`.
 - **Vì sao chưa chắc chắn tuyệt đối & hướng cải thiện:** Dữ liệu `get_shipment` chỉ ghi một mốc `handed_to_carrier_at` chung cho cả đơn hàng chứ không tách thời điểm bàn giao theo từng kiện/từng seller. Do đó, khi một đơn có 2 seller có `shipping_limit_date` khác nhau, việc quy trách nhiệm cho cả 2 seller có thể phạt oan seller bàn giao đúng hạn. Cách sửa ở môi trường thực tế là mở rộng schema `get_shipment` để trả về danh sách `packages[]` gắn `item_id` và `handed_to_carrier_at` riêng từng kiện, chỉ đưa vào `responsible_parties` những seller thực sự bàn giao trễ hạn.
 

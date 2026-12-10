@@ -27,7 +27,7 @@ def _validate_case_id(case_id: str) -> str:
 
 def _validate_reason_code(reason_code: str) -> str:
     if not isinstance(reason_code, str) or not REASON_CODE_PATTERN.fullmatch(reason_code):
-        raise ValueError(f"Invalid reason_code (expected ^[A-Z][A-Z0-9_]{{2,79}}$): {reason_code!r}")
+        raise ValueError(f"Invalid reason_code: {reason_code!r}")
     return reason_code
 
 
@@ -146,7 +146,7 @@ def create_case_review_server(root: Path | None = None) -> MCPServer:
     @apps.tool(
         resource_uri=REVIEW_UI_URI,
         visibility=["app"],
-        description="Idempotently flag a case for human follow-up (UI-only, writes review/flags.jsonl).",
+        description="Idempotently flag a case for follow-up (UI-only, writes review/flags.jsonl).",
     )
     def flag_case(case_id: str, reason_code: str) -> CallToolResult:
         cid = _validate_case_id(case_id)
